@@ -1,0 +1,4 @@
+node_modules
+dist
+booknest_admin/node_modules
+booknest_admin/dist
