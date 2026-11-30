@@ -1,48 +1,117 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../api/axiosClient.js';
 import { categoryNames } from '../data/sample.js';
 import ProductTable from '../components/ProductTable.jsx';
+import useProductSearch from '../hooks/useProductSearch.js';
 import { useToast } from '../context/ToastContext.jsx';
 
 export default function ProductListPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
 
-  const [products, setProducts] = useState([]);
+  // Đọc tham số từ URL (Mục 4.3.3)
+  const q = searchParams.get('q') ?? '';
+  const category = searchParams.get('category') ?? '';
+  const status = searchParams.get('status') ?? '';
+  const rawPageParam = searchParams.get('page');
+  const parsedPage = Number(rawPageParam ?? '1');
+  const page = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+
+  const [keyword, setKeyword] = useState(q);
   const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const timerRef = useRef(null);
 
-  async function loadProducts() {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.get('/products', { params: { page: 1, limit: 8 } });
-      setProducts(Array.isArray(res.data?.data) ? res.data.data : []);
-    } catch (err) {
-      setError(err.response?.data?.message ?? err.message ?? 'Có lỗi xảy ra');
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  // Khi URL thay đổi (bấm Back/Forward hoặc mở thẳng URL), cập nhật lại ô tìm kiếm
   useEffect(() => {
-    loadProducts();
+    setKeyword(q);
+  }, [q]);
+
+  // Huỷ hẹn giờ debounce khi rời trang
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  // Tải danh sách danh mục từ API
+  useEffect(() => {
+    let mounted = true;
     api
       .get('/categories')
       .then((res) => {
-        if (Array.isArray(res.data)) setCategories(res.data);
+        if (mounted && Array.isArray(res.data)) {
+          setCategories(res.data);
+        }
       })
       .catch(() => {});
+    return () => {
+      mounted = false;
+    };
   }, []);
 
+  // Bản đồ id -> tên danh mục
   const categoriesMap = { ...categoryNames };
   categories.forEach((c) => {
     categoriesMap[c.id] = c.name;
   });
+
+  const { data, setData, total, setTotal, loading, error, reload } = useProductSearch({
+    q,
+    category,
+    status,
+    page,
+    limit: 8,
+  });
+
+  const totalPages = Math.max(1, Math.ceil(total / 8));
+
+  function updateParams(next, replace = false) {
+    const params = {};
+    const newQ = next.q !== undefined ? String(next.q).trim() : q.trim();
+    const newCategory = next.category !== undefined ? next.category : category;
+    const newStatus = next.status !== undefined ? next.status : status;
+    const newPage = next.page !== undefined ? next.page : page;
+
+    if (newQ) params.q = newQ;
+    if (newCategory) params.category = newCategory;
+    if (newStatus) params.status = newStatus;
+    if (newPage >= 1) params.page = String(newPage);
+
+    setSearchParams(params, { replace });
+  }
+
+  // Chuẩn hoá nếu page trên URL không hợp lệ (ví dụ page=-3) hoặc vượt quá totalPages (page=999)
+  useEffect(() => {
+    if (rawPageParam !== null && (!Number.isInteger(parsedPage) || parsedPage < 1)) {
+      updateParams({ page: 1 }, true);
+    } else if (!loading && !error && total > 0 && page > totalPages) {
+      updateParams({ page: totalPages }, true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawPageParam, parsedPage, loading, error, total, page, totalPages]);
+
+  function handleSearchChange(e) {
+    const val = e.target.value;
+    setKeyword(val);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      updateParams({ q: val, page: 1 });
+    }, 500);
+  }
+
+  function handleCategoryChange(e) {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    updateParams({ q: keyword, category: e.target.value, page: 1 });
+  }
+
+  function handleStatusChange(e) {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    updateParams({ q: keyword, status: e.target.value, page: 1 });
+  }
 
   async function handleConfirmDelete() {
     if (!deleteItem || deleting) return;
@@ -51,8 +120,10 @@ export default function ProductListPage() {
       await api.delete(`/products/${deleteItem.id}`);
       const removedId = deleteItem.id;
       setDeleteItem(null);
-      setProducts((prev) => prev.filter((p) => p.id !== removedId));
+      setData((prev) => prev.filter((p) => p.id !== removedId));
+      setTotal((prev) => Math.max(0, prev - 1));
       showToast('Đã xoá sản phẩm');
+      reload();
     } catch (err) {
       setDeleteItem(null);
     } finally {
@@ -74,6 +145,40 @@ export default function ProductListPage() {
         </button>
       </div>
 
+      <div className="filters">
+        <input
+          type="text"
+          className="filter-search"
+          data-testid="search-input"
+          placeholder="Tìm theo tên hoặc SKU..."
+          value={keyword}
+          onChange={handleSearchChange}
+        />
+
+        <select
+          data-testid="category-filter"
+          value={category}
+          onChange={handleCategoryChange}
+        >
+          <option value="">Tất cả</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+
+        <select
+          data-testid="status-filter"
+          value={status}
+          onChange={handleStatusChange}
+        >
+          <option value="">Tất cả</option>
+          <option value="active">Đang phát hành</option>
+          <option value="inactive">Ngừng phát hành</option>
+        </select>
+      </div>
+
       {loading && (
         <div className="state-box" data-testid="loading">
           Đang tải danh sách sản phẩm...
@@ -87,25 +192,49 @@ export default function ProductListPage() {
             type="button"
             className="btn-primary"
             data-testid="retry-button"
-            onClick={loadProducts}
+            onClick={reload}
           >
             Thử lại
           </button>
         </div>
       )}
 
-      {!loading && !error && products.length === 0 && (
+      {!loading && !error && data.length === 0 && (
         <div className="state-box" data-testid="empty-state">
           Không có sản phẩm nào
         </div>
       )}
 
-      {!loading && !error && products.length > 0 && (
-        <ProductTable
-          products={products}
-          categoriesMap={categoriesMap}
-          onDelete={(item) => setDeleteItem(item)}
-        />
+      {!loading && !error && data.length > 0 && (
+        <>
+          <ProductTable
+            products={data}
+            categoriesMap={categoriesMap}
+            onDelete={(item) => setDeleteItem(item)}
+          />
+
+          <div className="pagination" data-testid="pagination">
+            <button
+              type="button"
+              data-testid="page-prev"
+              disabled={page <= 1}
+              onClick={() => updateParams({ page: page - 1 })}
+            >
+              Trước
+            </button>
+            <span className="page-current" data-testid="page-current">
+              {`${page} / ${totalPages}`}
+            </span>
+            <button
+              type="button"
+              data-testid="page-next"
+              disabled={page >= totalPages}
+              onClick={() => updateParams({ page: page + 1 })}
+            >
+              Sau
+            </button>
+          </div>
+        </>
       )}
 
       {deleteItem && (

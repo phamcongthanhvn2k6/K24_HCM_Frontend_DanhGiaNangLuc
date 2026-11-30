@@ -56,6 +56,28 @@ body {
   color: #111827;
 }
 
+.filters {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.filters input,
+.filters select {
+  padding: 8px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  background-color: #ffffff;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+.filter-search {
+  flex: 1;
+  min-width: 220px;
+}
+
 button {
   padding: 8px 14px;
   border: 1px solid #d1d5db;
@@ -167,6 +189,19 @@ button:disabled {
   color: #dc2626;
   margin: 5px 0 0;
   font-size: 13px;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.page-current {
+  font-weight: 600;
+  font-size: 14px;
 }
 
 .state-box {
@@ -281,6 +316,16 @@ button:disabled {
 
   .main {
     padding: 16px 12px;
+  }
+
+  .filters {
+    flex-direction: column;
+  }
+
+  .filters input,
+  .filters select {
+    width: 100%;
+    min-width: 0;
   }
 
   .table-wrap {
