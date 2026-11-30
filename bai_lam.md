@@ -1,12 +1,12 @@
 # BÀI LÀM – ĐÁNH GIÁ NĂNG LỰC FRONTEND (K24)
 
 - **Mã đề:** 02
-- **Họ tên:**
-- **Lớp:**
-- **Link repository:**
-- **Hệ điều hành (Windows/macOS):**
+- **Họ tên:** Phạm Công Thành
+- **Lớp:** K24_HCM
+- **Link repository:** https://github.com/phamcongthanhvn2k6/K24_HCM_Frontend_DanhGiaNangLuc
+- **Hệ điều hành (Windows/macOS):** Windows
 - **Mã commit P2 đã nộp trước phút 90 (gõ `git log --oneline -1`):**
-- **Phiên bản Node.js (gõ `node -v`):**
+- **Phiên bản Node.js (gõ `node -v`):** v22.18.0
 
 ## 4.1. Giao diện danh sách sản phẩm
 
@@ -14,10 +14,10 @@
 
 > Chấm trực tiếp trên mã nguồn thư mục booknest_admin. Đánh dấu `[x]` vào các mục đã làm để tự kiểm tra.
 
-- [ ] 4.1.1. Bố cục trang
-- [ ] 4.1.2. Bảng sản phẩm
-- [ ] 4.1.3. Định dạng dữ liệu
-- [ ] 4.1.4. Hiển thị trên điện thoại
+- [x] 4.1.1. Bố cục trang
+- [x] 4.1.2. Bảng sản phẩm
+- [x] 4.1.3. Định dạng dữ liệu
+- [x] 4.1.4. Hiển thị trên điện thoại
 
 ## 4.2. Thêm, sửa, xoá sản phẩm qua API
 
